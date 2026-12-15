@@ -751,7 +751,7 @@ mod tests {
     /// entry without a tag (dead code).
     #[test]
     fn every_fast_entry_is_marked() {
-        let prelude = include_str!("../../../../../builtins/gen/prelude.js");
+        let prelude = include_str!("../../../gen/prelude.js");
         for f in FAST {
             assert!(
                 prelude.contains(&alloc::format!("%MarkFast({});", f.name)),

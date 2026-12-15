@@ -117,9 +117,11 @@ fn main() {
     let mut files = Vec::new();
     collect(&root.join("src"), &mut files);
     // djs-libm's tests are in its tests/, which is not hashed.
-    collect(&root.join("../djs-libm/src"), &mut files);
-    files.push(root.join("../../builtins/gen/prelude.js"));
-    files.push(root.join("../../builtins/gen/prelude-noembed.js"));
+    collect(&libm_src(&root), &mut files);
+    // The crate's own copies of builtins/gen (see gen/README.md), so the crate builds
+    // where it stands alone: `cargo vendor`, Nix's crane, a registry.
+    files.push(root.join("gen/prelude.js"));
+    files.push(root.join("gen/prelude-noembed.js"));
     let mut h: u32 = 0x811c_9dc5;
     for f in &files {
         // Every hashed file reruns the script. A new source file needs a `mod` line in an
@@ -154,4 +156,30 @@ fn main() {
         ),
     )
     .expect("cannot write source_hash.rs");
+}
+
+/// djs-libm's sources: the sibling crate in this repository (`../djs-libm`), or, where the
+/// crates were vendored one directory each (`cargo vendor`, crane), the sibling named
+/// `djs-libm-<version>`.
+fn libm_src(root: &Path) -> PathBuf {
+    let sibling = root.join("../djs-libm/src");
+    if sibling.is_dir() {
+        return sibling;
+    }
+    let parent = root.parent().expect("the crate has a parent directory");
+    let mut vendored: Vec<PathBuf> = std::fs::read_dir(parent)
+        .expect("cannot read the crate's parent directory")
+        .map(|e| e.expect("cannot read the crate's parent directory").path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("djs-libm-"))
+                && p.join("src").is_dir()
+        })
+        .collect();
+    vendored.sort();
+    match vendored.as_slice() {
+        [one] => one.join("src"),
+        _ => panic!("djs-libm's sources: none or several next to {}", root.display()),
+    }
 }

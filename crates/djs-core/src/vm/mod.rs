@@ -44,9 +44,9 @@ const HOST_CALL_REPORTED: u32 = 1;
 /// The generated prelude (`builtins/gen/prelude.js`, D1172); builds without `embed` leave
 /// out the builtins tagged `// @embed-only` (D3175).
 #[cfg(feature = "embed")]
-const PRELUDE: &str = include_str!("../../../../builtins/gen/prelude.js");
+const PRELUDE: &str = include_str!("../../gen/prelude.js");
 #[cfg(not(feature = "embed"))]
-const PRELUDE: &str = include_str!("../../../../builtins/gen/prelude-noembed.js");
+const PRELUDE: &str = include_str!("../../gen/prelude-noembed.js");
 
 // `SOURCE_HASH`: the library's non-test sources, djs-libm's and the prelude (build.rs,
 // D1330, D3174) and the enabled cargo features (`BUILD_INPUTS`, D1750).
@@ -1321,3 +1321,19 @@ mod module_tests;
 mod props_tests;
 #[cfg(test)]
 mod tests;
+
+/// `gen/` holds copies of `builtins/gen` (gen/README.md): they must not drift. Skipped where
+/// the crate stands alone, without the repository around it.
+#[cfg(test)]
+#[test]
+fn gen_copies_match_builtins() {
+    extern crate std;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for name in ["prelude.js", "prelude-noembed.js"] {
+        let Ok(original) = std::fs::read(root.join("../../builtins/gen").join(name)) else {
+            return;
+        };
+        let copy = std::fs::read(root.join("gen").join(name)).expect("the crate's copy");
+        assert!(copy == original, "crates/djs-core/gen/{name} differs from builtins/gen/{name}");
+    }
+}
